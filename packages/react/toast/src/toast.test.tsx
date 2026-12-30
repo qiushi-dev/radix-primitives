@@ -445,6 +445,44 @@ describe('Toast.Root', () => {
     expect(onClick.mock.calls[0]?.[0]).toMatchObject({ defaultPrevented: true });
   });
 
+  it('closes on the first tap of its close button after a touch swipe that was too short', () => {
+    const onOpenChange = vi.fn();
+
+    render(
+      <Toast.Provider swipeThreshold={50}>
+        <Toast.Root open duration={Infinity} data-testid="toast" onOpenChange={onOpenChange}>
+          <Toast.Title>Title</Toast.Title>
+          <Toast.Close>Close</Toast.Close>
+        </Toast.Root>
+        <Toast.Viewport />
+      </Toast.Provider>,
+    );
+
+    const toast = screen.getByTestId('toast');
+    toast.setPointerCapture = vi.fn();
+    toast.hasPointerCapture = vi.fn(() => false);
+
+    // Browsers don't dispatch a click after a touch swipe
+    fireEvent.pointerDown(toast, { button: 0, clientX: 0, clientY: 0, pointerId: 1 });
+    fireEvent.pointerMove(toast, {
+      clientX: 25,
+      clientY: 0,
+      pointerId: 1,
+      pointerType: 'touch',
+    });
+    fireEvent.pointerUp(toast, { pointerId: 1, pointerType: 'touch' });
+    expect(toast).toHaveAttribute('data-swipe', 'cancel');
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    const closeButton = screen.getByText('Close');
+    closeButton.hasPointerCapture = vi.fn(() => false);
+    fireEvent.pointerDown(closeButton, { button: 0, pointerId: 2, pointerType: 'touch' });
+    fireEvent.pointerUp(closeButton, { pointerId: 2, pointerType: 'touch' });
+    fireEvent.click(closeButton);
+
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
   it('cancels an active swipe when the pointer is canceled', () => {
     const onSwipeCancel = vi.fn();
     const onSwipeEnd = vi.fn();
